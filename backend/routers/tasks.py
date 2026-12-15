@@ -14,10 +14,13 @@ from schemas import (
     TaskStepResponse,
 )
 from services.events import create_event
+
+from services.audit import log_action
+
 from services.serialization import task_to_dict
 from services.task_ids import generate_task_id
 from services.task_steps import (
-    create_task_steps,
+    _steps,
     finish_all_steps,
     get_task_steps,
     reset_active_steps,
@@ -90,7 +93,7 @@ async def get_steps(
     response_model=TaskResponse,
     status_code=201,
 )
-async def create_task(
+async def (
     task_data: TaskCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(
@@ -140,21 +143,34 @@ async def create_task(
         )
 
         db.add(task)
-        await db.flush()
+await db.flush()
 
-        await create_task_steps(db, task)
+await log_action(
+    db=db,
+    user=current_user,
+    action="create_task",
+    entity_type="task",
+    entity_id=str(task.id),
+    details={
+        "title": task.title,
+        "robot_id": task.robot_id,
+        "status": task.status,
+    },
+)
 
-        await create_event(
-            db,
-            "Создана новая задача",
-            f"{task.title} · назначен робот {robot.name}",
-            "info",
-        )
+await _steps(db, task)
 
-        await db.commit()
-        await db.refresh(task)
+await create_event(
+    db,
+    "Создана новая задача",
+    f"{task.title} · назначен робот {robot.name}",
+    "info",
+)
 
-        return task_to_dict(task)
+await db.commit()
+await db.refresh(task)
+
+return task_to_dict(task)
 
     except Exception:
         await db.rollback()
@@ -242,7 +258,7 @@ async def update_task(
         steps = await get_task_steps(db, task.id)
 
         if not steps:
-            await create_task_steps(db, task)
+            await _steps(db, task)
 
         active_steps = [
             step
