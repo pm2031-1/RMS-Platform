@@ -327,7 +327,17 @@ async def update_task(
         else "warning" if task.status == "Требует внимания"
         else "info"
     )
-
+    await log_action(
+        db=db,
+        user=current_user,
+        action="update_task_status",
+        entity_type="task",
+        entity_id=str(task.id),
+        details={
+            "old_status": old_status,
+            "new_status": task.status,
+        },
+    )
     await create_event(
         db,
         f"Изменён статус задачи {task.id}",
