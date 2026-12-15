@@ -14,6 +14,8 @@ from schemas import (
     TaskStepResponse,
 )
 from services.events import create_event
+from services.audit import log_action
+
 from services.serialization import task_to_dict
 from services.task_ids import generate_task_id
 from services.task_steps import (
@@ -141,7 +143,18 @@ async def create_task(
 
         db.add(task)
         await db.flush()
-
+        await log_action(
+            db=db,
+            user=current_user,
+            action="create_task",
+            entity_type="task",
+            entity_id=str(task.id),
+            details={
+                "title": task.title,
+                "robot_id": task.robot_id,
+                "status": task.status,
+    },
+)
         await create_task_steps(db, task)
 
         await create_event(
