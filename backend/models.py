@@ -5,6 +5,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
 )
@@ -237,3 +238,70 @@ class TaskIdCounter(Base):
         Integer,
         nullable=False,
     )
+
+
+"""- user_id — ссылка на пользователя в базе.
+- username и role — сохраняем имя и роль на момент действия.
+- action — что сделал пользователь.
+- entity_type и entity_id — с каким объектом работал.
+- result — успешно ли прошло действие.
+- details — дополнительные сведения.
+- created_at — когда это произошло.
+"""
+
+class AuditLog(Base): #Модель журнала действий пользователей
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    username: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    role: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    action: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    entity_type: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    entity_id: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    result: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default="success",
+    )
+
+    details: Mapped[dict | None] = mapped_column(
+        JSON,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=datetime.now,
+    )
+
